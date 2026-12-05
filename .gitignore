@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+client_secret*.json
+client_secrets*.json
+*client-secret*.json
+*client_secret*.json
+*token*.json

@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "DJ Big Spanish",
+  "short_name": "DJ Big Spanish",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#101316",
+  "background_color": "#101316",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

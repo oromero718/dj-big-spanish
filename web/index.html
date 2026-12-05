@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101316">
+  <title>DJ Big Spanish</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand"><img src="/icon.svg" alt="" width="44" height="44"><h1>DJ Big Spanish</h1></div>
+      <span id="connection" class="connection" role="status">Checking Mac mini…</span>
+    </header>
+
+    <form id="setup" class="panel" aria-labelledby="setup-title">
+      <h2 id="setup-title">Playlist setup</h2>
+      <p class="handoff"><strong>Plays in YouTube Music</strong><br>Playback is handed to YouTube Music. There is no DJ mixing.</p>
+
+      <fieldset>
+        <legend><span class="number">1</span> Mood</legend>
+        <div id="moods" class="mood-grid"></div>
+      </fieldset>
+
+      <fieldset aria-describedby="genre-help">
+        <legend><span class="number">2</span> Genres &amp; shares</legend>
+        <p id="genre-help" class="hint">Choose up to 10 genres. Each share is at least 5%.</p>
+        <div id="genres" class="chips"></div>
+        <p id="genre-message" class="error" role="alert" hidden></p>
+        <div id="allocation">
+          <div class="allocation-header">
+            <strong id="share-total"></strong>
+            <button id="even-split" type="button" class="quiet">Split evenly</button>
+          </div>
+          <div id="share-bar" class="share-bar" aria-hidden="true"></div>
+          <div id="shares" class="shares"></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="number">3</span> Year range</legend>
+        <label class="year-row" for="start-year">From <output id="start-display" for="start-year"></output></label>
+        <input type="range" id="start-year" name="startYear" min="1960">
+        <label class="year-row" for="end-year">To <output id="end-display" for="end-year"></output></label>
+        <input type="range" id="end-year" name="endYear" min="1960">
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="number">4</span> Flow</legend>
+        <div id="flows" class="segments"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="number">5</span> Track count</legend>
+        <div id="counts" class="segments"></div>
+        <label class="clean-row">
+          <span>Clean</span>
+          <input class="switch" type="checkbox" role="switch" name="clean" aria-describedby="curation-note">
+        </label>
+      </fieldset>
+
+      <p id="curation-note" class="hint note">Year range guides the search. Upload dates may differ from original release years. Clean filtering is best-effort.</p>
+      <button id="generate" class="primary" type="submit">Generate playlist plan</button>
+    </form>
+
+    <section id="review" class="panel review" aria-labelledby="review-title" hidden>
+      <h2 id="review-title" tabindex="-1">Review tracks</h2>
+      <p id="plan-status" class="hint" role="status"></p>
+      <p id="plan-error" class="error" role="alert" hidden></p>
+      <ol id="tracks" class="tracks"></ol>
+      <form id="create" hidden>
+        <label for="playlist-title">Playlist title</label>
+        <input id="playlist-title" name="title" type="text" required maxlength="150">
+        <button id="create-button" class="primary" type="submit">Create YouTube Music playlist</button>
+      </form>
+      <p id="create-error" class="error" role="alert" hidden></p>
+      <div id="playlist-result" hidden>
+        <p id="playlist-url" class="playlist-url" role="status"></p>
+        <a id="open-playlist" class="primary" target="_blank" rel="noopener noreferrer">Open in YouTube Music</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

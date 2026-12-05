@@ -30,7 +30,7 @@ The app uses official YouTube APIs/OAuth only; it does not download or extract a
    python -m youtube_oauth
    ```
 
-   Sign in and grant consent in the browser Google opens. DJ Box stores the token at `~/.config/dj-box/youtube-token.json` with owner-only permissions. Use the same macOS user for the OAuth command and the server. Run the command again if Google revokes or expires access.
+   Sign in and grant consent in the browser Google opens. DJ Big Spanish stores the token at `~/.config/dj-box/youtube-token.json` with owner-only permissions. Use the same macOS user for the OAuth command and the server. Run the command again if Google revokes or expires access.
 6. Connect the Mac mini and Android phone to your tailnet, then run `tailscale serve --bg http://127.0.0.1:8000` on the Mac mini. Restrict access to the owner using tailnet access rules because callers can create playlists in the authorized account. Open the HTTPS URL printed by Serve on Android. Keep the service private and leave Tailscale Funnel and public port forwarding disabled. Open `/docs` on that URL to use the API from the phone. Open a returned private playlist while signed into the same YouTube account. [Tailscale Serve documentation](https://tailscale.com/docs/reference/tailscale-cli/serve)
 
 ## API

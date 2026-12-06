@@ -162,7 +162,11 @@ byId('settings').addEventListener('submit', (e) => {
   checkConnection(); showMessage('settings-status', 'Saved on this phone.');
 });
 
-/* ---------- review screen ---------- */
+/* ---------- review + player screen ---------- */
+const PLAY_LEN = { Club: 120, Party: 150, Workout: 150 }; // seconds per song; others play whole songs
+const Q = () => Player.P.queue;
+let lastSig = '';
+
 function officialUrl(value, path, param) {
   try {
     const u = new URL(value);
@@ -170,79 +174,157 @@ function officialUrl(value, path, param) {
   } catch {}
   return null;
 }
-function renderTracks(tracks) {
-  byId('tracks').replaceChildren(...tracks.map((t, i) => {
-    const li = el('li');
+function fmt(sec) { sec = Math.max(0, Math.floor(sec || 0)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+
+function renderTracks() {
+  const P = Player.P;
+  byId('tracks').replaceChildren(...P.queue.map((t, i) => {
+    const li = el('li'); li.dataset.i = i;
     const art = t.thumb ? Object.assign(el('img'), { src: t.thumb, alt: '', loading: 'lazy' }) : el('div', '', 'art');
     const info = el('div', '', 'info');
-    info.append(el('strong', t.title), el('p', `${t.channel} · ${t.genre}`));
+    info.append(el('strong', t.title), el('p', `${t.channel} · ${t.requested ? 'Requested' : t.genre}`));
     li.append(el('span', String(i + 1), 'n'), art, info);
+    info.addEventListener('click', () => { if (P.started) Player.playIndex(i); });
     const url = officialUrl(t.url, '/watch', 'v');
-    if (url) { const a = el('a', '▶'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label', 'Open ' + t.title); li.append(a); }
-    const rm = el('button', '✕', 'rm'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + t.title);
-    rm.addEventListener('click', () => {
-      reviewedIds = reviewedIds.filter((id) => id !== t.videoId);
-      li.remove(); byId('create').hidden = !reviewedIds.length;
-    });
-    li.append(rm);
+    if (url) { const a = el('a', '↗'); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.setAttribute('aria-label', 'Open ' + t.title + ' in YouTube Music'); li.append(a); }
+    if (i > P.idx) {
+      const rm = el('button', '✕', 'rm'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove ' + t.title);
+      rm.addEventListener('click', () => { if (P.started ? Player.remove(i) : (P.queue.splice(i, 1), Player.P.onChange())) lastSig = ''; });
+      li.append(rm);
+    }
     return li;
   }));
 }
+function sync() {
+  const P = Player.P;
+  const sig = P.queue.map((t) => t.videoId).join(',') + '|' + P.idx;
+  if (sig !== lastSig) { lastSig = sig; renderTracks(); }
+  [...byId('tracks').children].forEach((li, i) => {
+    li.classList.toggle('playing', i === P.idx);
+    li.classList.toggle('played', i < P.idx);
+  });
+  const t = P.queue[P.idx];
+  const playing = P.started && t;
+  byId('now').hidden = !playing;
+  byId('controls').hidden = !P.started;
+  byId('play-mix').hidden = P.started || !P.queue.length;
+  byId('stage').hidden = !P.started;
+  if (playing) {
+    byId('now-title').textContent = t.title;
+    const nx = P.queue[P.idx + 1];
+    byId('now-sub').textContent = `${fmt(P.pos)} / ${fmt(P.dur)}${nx ? ' · Next: ' + nx.title : ' · Last song'}${P.fading ? ' · blending…' : ''}`;
+    byId('pp').textContent = P.paused ? '▶' : '⏸';
+  }
+  byId('create').hidden = !P.queue.length || !byId('playlist-result').hidden;
+  byId('more').hidden = !P.queue.length;
+  byId('request-btn').hidden = !P.queue.length;
+}
+Player.P.onChange = sync;
+
 function showPlaylist(value) {
   const url = officialUrl(value, '/playlist', 'list');
   if (!url) return false;
   byId('playlist-url').textContent = url; byId('open-playlist').href = url;
-  byId('playlist-result').hidden = false; byId('create').hidden = true;
+  byId('playlist-result').hidden = false; sync();
   return true;
 }
 function showScreen(name) {
   byId('pick').hidden = name !== 'pick'; byId('mix').hidden = name !== 'mix';
   window.scrollTo(0, 0);
 }
+function currentSettings(count = state.count) {
+  return {
+    mood: state.mood, genres: Object.fromEntries(sharesList()), startYear: state.a, endYear: state.b,
+    flow: state.flow, count, clean: state.clean,
+  };
+}
 
 async function makeMix() {
   if (!state.genres.length) { showMessage('genre-message', 'Select at least one genre.'); return; }
-  const settings = {
-    mood: state.mood, genres: Object.fromEntries(sharesList()), startYear: state.a, endYear: state.b,
-    flow: state.flow, count: state.count, clean: state.clean,
-  };
-  reviewedIds = [];
+  Player.stop(); Player.P.started = false;
+  Player.P.queue = []; Player.P.idx = -1; lastSig = '';
   showScreen('mix');
-  byId('create').hidden = true; byId('playlist-result').hidden = true;
-  byId('tracks').replaceChildren(); showMessage('plan-error', ''); showMessage('create-error', '');
+  byId('playlist-result').hidden = true; byId('request-panel').hidden = true;
+  showMessage('plan-error', ''); showMessage('create-error', '');
   byId('mix-title').textContent = `${state.mood} · ${state.flow}`;
   byId('mix-sub').textContent = `${state.genres.join(', ')} · ${state.a}–${state.b}${state.clean ? ' · clean' : ''}`;
-  byId('plan-status').textContent = 'Searching YouTube…';
+  byId('plan-status').textContent = 'Searching YouTube…'; sync();
   try {
-    const data = await planPlaylist(settings);
-    renderTracks(data.tracks);
-    reviewedIds = data.tracks.map((t) => t.videoId);
+    const data = await planPlaylist(currentSettings());
+    Player.P.queue = data.tracks; Player.P.idx = -1;
+    Player.ensurePlayers().catch(() => {}); // preload so the Play tap starts audio instantly
     byId('plan-status').textContent = data.tracks.length
-      ? `${data.tracks.length} of ${state.count} songs found. Remove any you don't want.` : 'No songs matched this plan.';
+      ? `${data.tracks.length} of ${state.count} songs found. Tap ▶ Play mix, or remove songs first.` : 'No songs matched this plan.';
     byId('playlist-title').value = `DJ Big Spanish — ${state.mood}`;
-    byId('create').hidden = !data.tracks.length;
   } catch (e) {
     byId('plan-status').textContent = ''; showMessage('plan-error', e.message);
   }
+  sync();
 }
 
 byId('pick').addEventListener('submit', (e) => { e.preventDefault(); makeMix(); });
 byId('remix').addEventListener('click', makeMix);
-byId('change').addEventListener('click', () => showScreen('pick'));
+byId('change').addEventListener('click', () => {
+  if (Player.P.started && !confirm('Stop the current mix?')) return;
+  Player.stop(); Player.P.started = false; showScreen('pick');
+});
 byId('clean').addEventListener('change', (e) => { state.clean = e.target.checked; save(); });
+
+byId('play-mix').addEventListener('click', async () => {
+  const btn = byId('play-mix'); btn.disabled = true;
+  try { await Player.start(Q(), PLAY_LEN[state.mood] || 0); }
+  catch (e) { showMessage('plan-error', e.message); }
+  btn.disabled = false; sync();
+});
+byId('pp').addEventListener('click', () => Player.toggle());
+byId('skip').addEventListener('click', () => Player.next());
+byId('stop').addEventListener('click', () => { Player.stop(); Player.P.started = false; Player.P.idx = -1; lastSig = ''; sync(); });
+
+byId('more').addEventListener('click', async () => {
+  const btn = byId('more'); btn.disabled = true; btn.textContent = 'Finding…';
+  try {
+    const have = Q();
+    const data = await planPlaylist({ ...currentSettings(10), excludeIds: have.map((t) => t.videoId), excludeTitles: have.map((t) => t.title) });
+    Player.append(data.tracks);
+    byId('plan-status').textContent = `Added ${data.tracks.length} more songs.`;
+  } catch (e) { showMessage('plan-error', e.message); }
+  btn.disabled = false; btn.textContent = '＋10 more';
+});
+
+byId('request-btn').addEventListener('click', () => { const p = byId('request-panel'); p.hidden = !p.hidden; if (!p.hidden) byId('request-q').focus(); });
+byId('request-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = byId('request-q').value.trim(); if (!q) return;
+  const box = byId('request-results'); box.replaceChildren(el('p', 'Searching…', 'hint'));
+  try {
+    const results = await searchSongs(q);
+    box.replaceChildren(...(results.length ? results : []).map((r) => {
+      const row = el('div', '', 'req');
+      const txt = el('div', '', 'info'); txt.append(el('strong', r.title), el('p', r.channel));
+      const b = el('button', 'Play next', 'ghost small'); b.type = 'button';
+      b.addEventListener('click', () => {
+        if (Player.P.started) Player.insertNext(r); else Q().unshift(r);
+        lastSig = ''; sync(); row.replaceChildren(el('p', `Added: ${r.title}`, 'hint'));
+      });
+      row.append(txt, b); return row;
+    }));
+    if (!results.length) box.replaceChildren(el('p', 'No results.', 'hint'));
+  } catch (err) { box.replaceChildren(el('p', err.message, 'error')); }
+});
 
 byId('create').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = byId('create-button');
   const title = byId('playlist-title').value.trim();
-  if (btn.disabled || !reviewedIds.length || !title) return;
+  const ids = Q().filter((t) => !t.failed).map((t) => t.videoId);
+  if (btn.disabled || !ids.length || !title) return;
   showMessage('create-error', ''); btn.disabled = true; btn.textContent = 'Creating…';
   try {
-    const data = await createPlaylist(title, reviewedIds);
+    const data = await createPlaylist(title, ids);
     if (!showPlaylist(data.url)) throw new Error('No YouTube Music playlist link was returned.');
   } catch (err) {
     showMessage('create-error', err.message); showPlaylist(err.playlistUrl);
-  } finally { btn.disabled = false; btn.textContent = 'Create YouTube Music playlist'; }
+  } finally { btn.disabled = false; btn.textContent = 'Save as YouTube Music playlist'; }
 });
 
 /* ---------- init ---------- */

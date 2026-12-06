@@ -9,6 +9,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <script src="./engine.js" defer></script>
+  <script src="./player.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -76,11 +77,27 @@
       <p id="plan-status" class="hint" role="status"></p>
       <p id="plan-error" class="error" role="alert" hidden></p>
     </div>
+    <button id="play-mix" class="cta" type="button" hidden>▶ Play mix</button>
+    <div id="stage" class="stage" hidden><div id="yt0"></div><div id="yt1"></div></div>
+    <div id="now" class="now" hidden><strong id="now-title"></strong><p id="now-sub" class="hint"></p></div>
+    <div id="controls" class="controls" hidden>
+      <button id="pp" class="round big" type="button" aria-label="Pause or play">⏸</button>
+      <button id="skip" class="round big" type="button" aria-label="Next song">⏭</button>
+      <button id="stop" class="round big" type="button" aria-label="Stop mix">⏹</button>
+    </div>
+    <div class="row-btns">
+      <button id="request-btn" class="ghost" type="button" hidden>＋ Request a song</button>
+      <button id="more" class="ghost" type="button" hidden>＋10 more</button>
+    </div>
+    <div id="request-panel" class="card" hidden>
+      <form id="request-form"><input id="request-q" type="text" placeholder="Search a song or artist"><button class="cta small" type="submit">Search</button></form>
+      <div id="request-results"></div>
+    </div>
     <ol id="tracks" class="tracks"></ol>
     <form id="create">
       <label class="lbl" for="playlist-title">Playlist name</label>
       <input id="playlist-title" type="text" required maxlength="150">
-      <button id="create-button" class="cta" type="submit">Create YouTube Music playlist</button>
+      <button id="create-button" class="cta" type="submit">Save as YouTube Music playlist</button>
     </form>
     <p id="create-error" class="error" role="alert" hidden></p>
     <div id="playlist-result" hidden>

@@ -105,7 +105,7 @@ async function planPlaylist(s) {
   if (!Config.apiKey) throw new Error('Add your YouTube API key in Settings first.');
   const allocation = allocate(s.genres, s.count);
   const tracks = [];
-  const seenId = new Set(), seenTitle = new Set(), perChannel = {};
+  const seenId = new Set(s.excludeIds || []), seenTitle = new Set((s.excludeTitles || []).map(normTitle)), perChannel = {};
   let searches = 0;
 
   for (const [genre, target] of Object.entries(allocation)) {
@@ -209,4 +209,17 @@ async function createPlaylist(title, videoIds) {
     throw err;
   }
   return { playlistId: playlist.id, url, insertedCount: inserted };
+}
+
+async function searchSongs(q) {
+  if (!Config.apiKey) throw new Error('Add your YouTube API key in Settings first.');
+  const params = new URLSearchParams({
+    key: Config.apiKey, part: 'snippet', type: 'video', videoCategoryId: '10', maxResults: '6', q,
+  });
+  const data = await ytFetch(`${SEARCH_URL}?${params}`);
+  return (data.items || []).filter((i) => i.id?.videoId).map((i) => ({
+    videoId: i.id.videoId, title: decode(i.snippet.title), channel: decode(i.snippet.channelTitle),
+    publishedAt: i.snippet.publishedAt, thumb: i.snippet.thumbnails?.default?.url || '',
+    url: `${MUSIC_URL}/watch?v=${i.id.videoId}`, genre: 'Requested', requested: true,
+  }));
 }

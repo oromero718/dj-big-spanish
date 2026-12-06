@@ -76,3 +76,16 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--cyan)}
 #create{margin-top:8px}
 .cta.link{margin-top:10px}
 .playlist-url{word-break:break-all}
+
+.stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;margin:14px 0 10px}
+.stage>*,.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.now strong{display:block;font-size:17px;font-weight:600}
+.controls{display:flex;gap:16px;justify-content:center;margin:12px 0}
+.round.big{width:60px;height:60px;font-size:22px;background:var(--card)}
+.tracks li.playing{outline:1.5px solid var(--cyan);background:var(--teal)}
+.tracks li.played{opacity:.45}
+.tracks .info{cursor:pointer}
+.req{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ghost.small{flex:none;height:40px;padding:0 14px;border-radius:12px}
+#request-form{display:flex;flex-direction:column}
+#play-mix{margin:14px 0}

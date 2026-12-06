@@ -50,6 +50,7 @@ const Player = (() => {
 
   function mediaSession() {
     if (!('mediaSession' in navigator) || !cur()) return;
+    navigator.mediaSession.playbackState = 'playing';
     navigator.mediaSession.metadata = new MediaMetadata({ title: cur().title, artist: cur().channel, album: 'DJ Big Spanish', artwork: cur().thumb ? [{ src: cur().thumb }] : [] });
     navigator.mediaSession.setActionHandler('play', toggle);
     navigator.mediaSession.setActionHandler('pause', toggle);
@@ -129,7 +130,23 @@ const Player = (() => {
     P.idx = finished ? P.queue.length : -1; P.paused = false; notify();
   }
 
+  // Best-effort background play: keep the screen awake, and nudge playback if the browser pauses it.
+  let wake = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!P.started) return;
+    if (document.visibilityState === 'visible') keepAwake();
+    if (P.paused) return;
+    for (const delay of [250, 1000, 2500]) setTimeout(() => {
+      const a = P.players[P.active];
+      if (a && a.getPlayerState?.() === 2 && !P.paused) a.playVideo();
+    }, delay);
+  });
+
   async function start(queue, playLen, fromIdx = 0) {
+    keepAwake();
     P.queue = queue; P.playLen = playLen; P.started = true;
     await playIndex(fromIdx);
   }

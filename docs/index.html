@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101316">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e12">
   <title>DJ Big Spanish</title>
   <link rel="stylesheet" href="./app.css">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -12,90 +12,86 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <main class="shell">
-    <header class="masthead">
-      <div class="brand"><img src="./icon.svg" alt="" width="44" height="44"><h1>DJ Big Spanish</h1></div>
-      <span id="connection" class="connection" role="status" id2="x">Checking setup…</span>
-    </header>
+<main class="sheet">
+  <header class="top">
+    <h1>DJ Big Spanish</h1>
+    <button id="gear" class="round" type="button" aria-label="Settings">⚙</button>
+  </header>
+  <p id="connection" class="status" role="status"></p>
 
-    <form id="setup" class="panel" aria-labelledby="setup-title">
-      <h2 id="setup-title">Playlist setup</h2>
-      <p class="handoff"><strong>Plays in YouTube Music</strong><br>Playback is handed to YouTube Music. There is no DJ mixing.</p>
-
-      <fieldset>
-        <legend><span class="number">1</span> Mood</legend>
-        <div id="moods" class="mood-grid"></div>
-      </fieldset>
-
-      <fieldset aria-describedby="genre-help">
-        <legend><span class="number">2</span> Genres &amp; shares</legend>
-        <p id="genre-help" class="hint">Choose up to 10 genres. Each share is at least 5%.</p>
-        <div id="genres" class="chips"></div>
-        <p id="genre-message" class="error" role="alert" hidden></p>
-        <div id="allocation">
-          <div class="allocation-header">
-            <strong id="share-total"></strong>
-            <button id="even-split" type="button" class="quiet">Split evenly</button>
-          </div>
-          <div id="share-bar" class="share-bar" aria-hidden="true"></div>
-          <div id="shares" class="shares"></div>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend><span class="number">3</span> Year range</legend>
-        <label class="year-row" for="start-year">From <output id="start-display" for="start-year"></output></label>
-        <input type="range" id="start-year" name="startYear" min="1960">
-        <label class="year-row" for="end-year">To <output id="end-display" for="end-year"></output></label>
-        <input type="range" id="end-year" name="endYear" min="1960">
-      </fieldset>
-
-      <fieldset>
-        <legend><span class="number">4</span> Flow</legend>
-        <div id="flows" class="segments"></div>
-      </fieldset>
-
-      <fieldset>
-        <legend><span class="number">5</span> Track count</legend>
-        <div id="counts" class="segments"></div>
-        <label class="clean-row">
-          <span>Clean</span>
-          <input class="switch" type="checkbox" role="switch" name="clean" aria-describedby="curation-note">
-        </label>
-      </fieldset>
-
-      <p id="curation-note" class="hint note">Year range guides the search. Upload dates may differ from original release years. Clean filtering is best-effort.</p>
-      <button id="generate" class="primary" type="submit">Generate playlist plan</button>
+  <section id="settings-panel" class="card" hidden>
+    <form id="settings">
+      <p class="hint">Stored only on this phone. Needs a YouTube Data API key and a Google OAuth <em>Web application</em> client ID.</p>
+      <label class="lbl" for="api-key">YouTube API key</label>
+      <input id="api-key" type="password" autocomplete="off" autocapitalize="off">
+      <label class="lbl" for="client-id">Google OAuth client ID</label>
+      <input id="client-id" type="text" autocomplete="off" autocapitalize="off">
+      <button class="cta small" type="submit">Save</button>
+      <p id="settings-status" class="hint" role="status" hidden></p>
     </form>
+  </section>
 
-    <section id="review" class="panel review" aria-labelledby="review-title" hidden>
-      <h2 id="review-title" tabindex="-1">Review tracks</h2>
-      <p id="plan-status" class="hint" role="status"></p>
-      <p id="plan-error" class="error" role="alert" hidden></p>
-      <ol id="tracks" class="tracks"></ol>
-      <form id="create" hidden>
-        <label for="playlist-title">Playlist title</label>
-        <input id="playlist-title" name="title" type="text" required maxlength="150">
-        <button id="create-button" class="primary" type="submit">Create YouTube Music playlist</button>
-      </form>
-      <p id="create-error" class="error" role="alert" hidden></p>
-      <div id="playlist-result" hidden>
-        <p id="playlist-url" class="playlist-url" role="status"></p>
-        <a id="open-playlist" class="primary" target="_blank" rel="noopener noreferrer">Open in YouTube Music</a>
+  <form id="pick">
+    <section>
+      <h2 class="sec"><span>1 · MOOD</span></h2>
+      <div id="moods" class="moods"></div>
+    </section>
+    <section>
+      <h2 class="sec"><span>2 · GENRES</span><small>pick several — played as sets, one after another</small></h2>
+      <div id="genres" class="chips"></div>
+      <p id="genre-message" class="error" role="alert" hidden></p>
+      <div id="blend-wrap">
+        <div id="blend" class="blend"></div>
+        <p class="hint center">Drag the dividers to change the blend</p>
       </div>
     </section>
-    <details class="panel" id="settings-panel">
-      <summary><h2 style="display:inline">Settings</h2></summary>
-      <form id="settings">
-        <p class="hint">Stored only on this phone. Needs a YouTube Data API key (restricted to that API) and a Google OAuth <em>Web application</em> client ID.</p>
-        <label for="api-key">YouTube API key</label>
-        <input id="api-key" type="password" autocomplete="off" autocapitalize="off">
-        <label for="client-id">Google OAuth client ID</label>
-        <input id="client-id" type="text" autocomplete="off" autocapitalize="off">
-        <button class="primary" type="submit">Save</button>
-        <p id="settings-status" class="hint" role="status" hidden></p>
-      </form>
-    </details>
-  </main>
+    <section>
+      <h2 class="sec"><span>3 · YEARS</span><small id="years-value"></small></h2>
+      <div class="range" id="range">
+        <div class="rail"><div id="rail-fill" class="rail-fill"></div></div>
+        <input id="year-a" type="range" aria-label="From year">
+        <input id="year-b" type="range" aria-label="To year">
+      </div>
+      <div id="ticks" class="ticks"></div>
+    </section>
+    <section>
+      <h2 class="sec"><span>4 · FLOW</span></h2>
+      <div id="flows" class="seg"></div>
+    </section>
+    <section>
+      <h2 class="sec"><span>5 · SONGS &amp; CLEAN</span></h2>
+      <div class="row">
+        <div id="counts" class="seg narrow"></div>
+        <label class="toggle"><span>Clean</span><input id="clean" type="checkbox" role="switch"><i></i></label>
+      </div>
+    </section>
+    <p id="mood-note" class="note"></p>
+    <button id="make" class="cta" type="submit">✦ Make my mix</button>
+  </form>
+
+  <section id="mix" hidden>
+    <div class="mix-head">
+      <h2 id="mix-title" tabindex="-1"></h2>
+      <p id="mix-sub" class="hint"></p>
+      <p id="plan-status" class="hint" role="status"></p>
+      <p id="plan-error" class="error" role="alert" hidden></p>
+    </div>
+    <ol id="tracks" class="tracks"></ol>
+    <form id="create">
+      <label class="lbl" for="playlist-title">Playlist name</label>
+      <input id="playlist-title" type="text" required maxlength="150">
+      <button id="create-button" class="cta" type="submit">Create YouTube Music playlist</button>
+    </form>
+    <p id="create-error" class="error" role="alert" hidden></p>
+    <div id="playlist-result" hidden>
+      <p id="playlist-url" class="hint" role="status"></p>
+      <a id="open-playlist" class="cta link" target="_blank" rel="noopener noreferrer">▶ Open in YouTube Music</a>
+    </div>
+    <div class="row-btns">
+      <button id="change" class="ghost" type="button">‹ Change</button>
+      <button id="remix" class="ghost" type="button">↻ Remix</button>
+    </div>
+  </section>
+</main>
 </body>
 </html>

@@ -74,7 +74,7 @@ async function planPlaylist(s) {
       seen.add(id);
       tracks.push({
         videoId: id, title: decode(item.snippet.title), channel: decode(item.snippet.channelTitle),
-        publishedAt: item.snippet.publishedAt, url: `${MUSIC_URL}/watch?v=${id}`, genre,
+        publishedAt: item.snippet.publishedAt, thumb: item.snippet.thumbnails?.default?.url || '', url: `${MUSIC_URL}/watch?v=${id}`, genre,
       });
       if (--target === 0) break;
     }

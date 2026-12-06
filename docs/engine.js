@@ -50,38 +50,111 @@ async function ytFetch(url, options) {
   throw err;
 }
 
+const GENRE_QUERY = {
+  'R&B': ['r&b hits', 'r&b classics', 'rnb slow jams'],
+  'Hip-Hop': ['hip hop hits', 'rap classics', 'hip hop official video'],
+  Pop: ['pop hits', 'pop official video'],
+  Latin: ['latin hits', 'latin pop éxitos', 'música latina éxitos'],
+  Reggaeton: ['reggaeton éxitos', 'reggaeton hits', 'reggaeton clásico'],
+  Bachata: ['bachata éxitos', 'bachata romántica', 'bachata clásicos'],
+  Salsa: ['salsa éxitos', 'salsa clásicos', 'salsa romántica', 'salsa dura'],
+  Merengue: ['merengue éxitos', 'merengue clásicos', 'merengue bailable'],
+  Baladas: ['baladas románticas', 'baladas en español éxitos'],
+  Freestyle: ['freestyle music classics', 'freestyle dance hits 80s', 'freestyle nyc'],
+  House: ['house music hits', 'house classics'],
+  'Latin House': ['latin house', 'latin house dance hits'],
+  Dance: ['dance hits', 'dance pop club', 'eurodance classics'],
+  Afrobeats: ['afrobeats hits', 'afrobeats official video'],
+  Dancehall: ['dancehall hits', 'dancehall classics'],
+  Soul: ['soul classics', 'soul hits'],
+  Disco: ['disco classics', 'disco hits'],
+  Rock: ['rock hits', 'classic rock'],
+  Jazz: ['jazz classics', 'smooth jazz'],
+  Oldies: ['oldies hits', 'oldies but goodies'],
+};
+const MOOD_HINT = { Chill: 'chill', Club: 'club', Party: 'party', Workout: 'workout', Dinner: 'smooth', Throwback: 'throwback', Romantic: 'romantic', 'Sunday AM': 'feel good' };
+const JUNK = /\b(mix|megamix|compilation|playlist|non[- ]?stop|hour|hours|hrs|full album|live|cover|karaoke|tutorial|reaction|remix|medley|top \d+|best of|greatest hits|interview|podcast|instrumental|slowed|sped up|8d|nightcore)\b|\d+\s*(songs|hits)/i;
+
+const rand = (n) => Math.floor(Math.random() * n);
+const pick = (arr) => arr[rand(arr.length)];
+function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const normTitle = (t) => t.toLowerCase().replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/official.*$|lyrics?.*$|video.*$|audio.*$/g, '').replace(/[^a-z0-9áéíóúñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+function seconds(iso) { const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso || ''); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; }
+
+function queriesFor(genre, s, n) {
+  const bases = GENRE_QUERY[genre] || [`${genre} hits`];
+  const mood = MOOD_HINT[s.mood] || '';
+  const years = [];
+  const span = (s.endYear ?? 0) - (s.startYear ?? 0);
+  const useYears = s.startYear != null && !(s.startYear <= 1960 && s.endYear >= new Date().getFullYear());
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const parts = [pick(bases)];
+    if (useYears) {
+      // sample a year inside the chosen range; vary the sample every query
+      const y = s.startYear + rand(span + 1);
+      parts.push(String(y));
+    }
+    if (mood && Math.random() < 0.5) parts.push(mood);
+    out.push(parts.join(' '));
+  }
+  return [...new Set(out)];
+}
+
 async function planPlaylist(s) {
   if (!Config.apiKey) throw new Error('Add your YouTube API key in Settings first.');
   const allocation = allocate(s.genres, s.count);
   const tracks = [];
-  const seen = new Set();
-  for (const [genre, target0] of Object.entries(allocation)) {
-    let target = target0;
+  const seenId = new Set(), seenTitle = new Set(), perChannel = {};
+  let searches = 0;
+
+  for (const [genre, target] of Object.entries(allocation)) {
     if (!target) continue;
-    const terms = [genre, 'music', s.mood, s.flow];
-    if (s.startYear != null) terms.push(`${s.startYear}-${s.endYear}`);
-    const params = new URLSearchParams({
-      key: Config.apiKey, part: 'snippet', type: 'video', videoCategoryId: '10',
-      safeSearch: s.clean ? 'strict' : 'moderate', maxResults: '50',
-      q: terms.filter(Boolean).join(' '),
-    });
-    let data;
-    try { data = await ytFetch(`${SEARCH_URL}?${params}`); }
-    catch (e) { throw new Error(`YouTube search failed: ${e.message}`); }
-    for (const item of data.items || []) {
-      const id = item.id?.videoId;
-      if (!id || seen.has(id)) continue;
-      seen.add(id);
-      tracks.push({
-        videoId: id, title: decode(item.snippet.title), channel: decode(item.snippet.channelTitle),
-        publishedAt: item.snippet.publishedAt, thumb: item.snippet.thumbnails?.default?.url || '', url: `${MUSIC_URL}/watch?v=${id}`, genre,
+    const nSearch = Math.min(5, Math.max(2, Math.ceil(target / 5) + 1));
+    const candidates = [];
+    for (const q of queriesFor(genre, s, nSearch)) {
+      const params = new URLSearchParams({
+        key: Config.apiKey, part: 'snippet', type: 'video', videoCategoryId: '10',
+        safeSearch: s.clean ? 'strict' : 'moderate', maxResults: '50', q,
       });
-      if (--target === 0) break;
+      let data;
+      try { data = await ytFetch(`${SEARCH_URL}?${params}`); searches++; }
+      catch (e) { throw new Error(`YouTube search failed: ${e.message}`); }
+      for (const item of data.items || []) {
+        const id = item.id?.videoId;
+        const title = decode(item.snippet?.title || '');
+        if (!id || seenId.has(id) || JUNK.test(title)) continue;
+        candidates.push({ id, title, item });
+      }
+    }
+    // verify duration (real songs only) with one cheap videos.list call
+    const uniq = [...new Map(candidates.map((c) => [c.id, c])).values()];
+    const dur = {};
+    for (let i = 0; i < uniq.length; i += 50) {
+      const ids = uniq.slice(i, i + 50).map((c) => c.id).join(',');
+      try {
+        const d = await ytFetch(`${YT_API}/videos?part=contentDetails&id=${ids}&key=${Config.apiKey}`);
+        for (const v of d.items || []) dur[v.id] = seconds(v.contentDetails?.duration);
+      } catch { /* duration check is best-effort */ }
+    }
+    const good = shuffle(uniq.filter((c) => dur[c.id] === undefined || (dur[c.id] >= 100 && dur[c.id] <= 480)));
+    let need = target;
+    for (const c of good) {
+      if (need === 0) break;
+      const key = normTitle(c.title);
+      const ch = c.item.snippet.channelTitle;
+      if (seenTitle.has(key) || (perChannel[ch] || 0) >= 2) continue;
+      seenId.add(c.id); seenTitle.add(key); perChannel[ch] = (perChannel[ch] || 0) + 1;
+      tracks.push({
+        videoId: c.id, title: c.title, channel: decode(ch), publishedAt: c.item.snippet.publishedAt,
+        thumb: c.item.snippet.thumbnails?.default?.url || '', url: `${MUSIC_URL}/watch?v=${c.id}`, genre,
+      });
+      need--;
     }
   }
   const notes = [...NOTES];
   if (tracks.length < s.count) notes.push('YouTube returned fewer unique matches than requested.');
-  return { tracks, allocation, notes };
+  return { tracks, allocation, notes, searches };
 }
 
 let gisPromise;

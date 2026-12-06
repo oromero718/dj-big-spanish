@@ -13,7 +13,11 @@ const Config = {
   get apiKey() { return localStorage.getItem('djbs.apiKey') || ''; },
   get clientId() { return localStorage.getItem('djbs.clientId') || ''; },
   get geminiKey() { return localStorage.getItem('djbs.geminiKey') || ''; },
-  get geminiModel() { return localStorage.getItem('djbs.geminiModel') || 'gemini-3.5-flash-lite'; },
+  get geminiModel() {
+    const m = (localStorage.getItem('djbs.geminiModel') || '').trim();
+    // ignore blank or retired model names saved by earlier versions
+    return !m || /^gemini-(1\.|2\.)/.test(m) ? 'gemini-3.5-flash-lite' : m;
+  },
   save(apiKey, clientId, geminiKey = '', geminiModel = '') {
     localStorage.setItem('djbs.apiKey', apiKey.trim());
     localStorage.setItem('djbs.clientId', clientId.trim());
@@ -287,7 +291,7 @@ async function askGemini(prompt) {
   let data;
   try {
     data = await ytFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Config.geminiKey }, body: JSON.stringify(body) });
-  } catch (e) { throw new Error(`Song planner failed: ${e.message}`); }
+  } catch (e) { throw new Error(`Song planner failed (model ${Config.geminiModel}): ${e.message}`); }
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
   try { return JSON.parse(text); } catch { throw new Error('Song planner returned an unreadable answer. Try again.'); }
 }

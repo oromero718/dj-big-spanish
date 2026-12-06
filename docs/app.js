@@ -257,7 +257,7 @@ async function makeMix() {
     Player.P.queue = data.tracks; Player.P.idx = -1;
     Player.ensurePlayers().catch(() => {}); // preload so the Play tap starts audio instantly
     byId('plan-status').textContent = data.tracks.length
-      ? `${data.tracks.length} of ${state.count} songs found. ${data.note || ''} ${data.fallback ? '(Smart planner failed: ' + data.fallback + ')' : ''} Tap ▶ Play mix, or remove songs first.` : 'No songs matched this plan.';
+      ? `${data.tracks.length} of ${state.count} songs found. ${data.note || ''} ${data.fallback ? '(Smart planner failed: ' + data.fallback + ')' : ''} ${data.fromMemory ? data.fromMemory + ' from memory (no search used).' : ''} ${data.notes?.find((n) => /daily search limit/.test(n)) || ''} Tap ▶ Play mix, or remove songs first.` : 'No songs matched this plan.';
     byId('playlist-title').value = `DJ Big Spanish — ${state.mood}`;
   } catch (e) {
     byId('plan-status').textContent = ''; showMessage('plan-error', e.message);

@@ -51,12 +51,51 @@ async function ytFetch(url, options) {
   try { response = await fetch(url, options); }
   catch { throw new Error('Could not reach YouTube. Check your connection.'); }
   if (response.ok) return response.json();
-  let reason = '';
-  try { reason = (await response.json()).error?.message || ''; } catch {}
-  const err = new Error(reason || `YouTube request failed (HTTP ${response.status}).`);
-  err.status = response.status;
+  let reason = '', code = '';
+  try {
+    const e = (await response.json()).error || {};
+    reason = e.message || ''; code = e.errors?.[0]?.reason || e.status || '';
+  } catch {}
+  const isGemini = url.includes('generativelanguage');
+  const quota = /quota|dailyLimit|rateLimit|RESOURCE_EXHAUSTED/i.test(code + ' ' + reason) || response.status === 429;
+  let msg = reason || `YouTube request failed (HTTP ${response.status}).`;
+  if (quota) msg = isGemini
+    ? "Gemini's free daily limit is used up. It resets at midnight Pacific (3 am Eastern)."
+    : "YouTube's daily search limit is used up. It resets at midnight Pacific (3 am Eastern). Songs the app already remembers still work.";
+  const err = new Error(msg);
+  err.status = response.status; err.quota = quota; err.source = isGemini ? 'gemini' : 'youtube';
   throw err;
 }
+
+// Remembers song -> YouTube video matches on this phone, so repeat songs cost no search quota.
+// About 100-150 bytes per song; keeps the 2,000 most recently used.
+const SongMemory = {
+  KEY: 'djbs.songMemory', MAX: 2000, map: null,
+  key(artist, title) { return normTitle(artist) + '|' + normTitle(title); },
+  load() {
+    if (!this.map) {
+      try { this.map = new Map(Object.entries(JSON.parse(localStorage.getItem(this.KEY) || '{}'))); }
+      catch { this.map = new Map(); }
+    }
+    return this.map;
+  },
+  get(artist, title) {
+    const m = this.load(), k = this.key(artist, title), v = m.get(k);
+    if (v) { m.delete(k); m.set(k, v); } // mark as recently used
+    return v || null;
+  },
+  put(artist, title, v) {
+    const m = this.load(), k = this.key(artist, title);
+    m.delete(k); m.set(k, v);
+    while (m.size > this.MAX) m.delete(m.keys().next().value);
+  },
+  save() {
+    if (!this.map) return;
+    try { localStorage.setItem(this.KEY, JSON.stringify(Object.fromEntries(this.map))); }
+    catch { /* storage full or blocked: just skip remembering */ }
+  },
+  get size() { return this.load().size; },
+};
 
 const GENRE_QUERY = {
   'R&B': ['r&b hits', 'r&b classics', 'rnb slow jams'],
@@ -127,7 +166,7 @@ async function planBySearch(s) {
       });
       let data;
       try { data = await ytFetch(`${SEARCH_URL}?${params}`); searches++; }
-      catch (e) { throw new Error(`YouTube search failed: ${e.message}`); }
+      catch (e) { if (e.quota) throw e; throw new Error(`YouTube search failed: ${e.message}`); }
       for (const item of data.items || []) {
         const id = item.id?.videoId;
         const title = decode(item.snippet?.title || '');
@@ -291,12 +330,22 @@ async function askGemini(prompt) {
   let data;
   try {
     data = await ytFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Config.geminiKey }, body: JSON.stringify(body) });
-  } catch (e) { throw new Error(`Song planner failed (model ${Config.geminiModel}): ${e.message}`); }
+  } catch (e) {
+    if (e.quota) throw e;
+    throw new Error(`Song planner failed (model ${Config.geminiModel}): ${e.message}`);
+  }
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
   try { return JSON.parse(text); } catch { throw new Error('Song planner returned an unreadable answer. Try again.'); }
 }
 
 async function resolveSong(song) {
+  const known = SongMemory.get(song.artist, song.title);
+  if (known) {
+    return { id: known.id, dur: known.d, cached: true, item: { snippet: {
+      title: known.t || song.title, channelTitle: known.c || song.artist, publishedAt: known.p || '',
+      thumbnails: { default: { url: `https://i.ytimg.com/vi/${known.id}/default.jpg` } },
+    } } };
+  }
   const q = `${song.artist} ${song.title} official audio`;
   const params = new URLSearchParams({ key: Config.apiKey, part: 'snippet', type: 'video', videoCategoryId: '10', maxResults: '5', q });
   const data = await ytFetch(`${SEARCH_URL}?${params}`);
@@ -309,7 +358,10 @@ async function resolveSong(song) {
     const have = new Set(words(title + ' ' + item.snippet.channelTitle));
     const hitTitle = want.filter((w) => have.has(w)).length / Math.max(1, want.length);
     const hitArtist = artist.some((w) => have.has(w));
-    if (hitTitle >= 0.6 && hitArtist) return { id, item };
+    if (hitTitle >= 0.6 && hitArtist) {
+      SongMemory.put(song.artist, song.title, { id, t: title, c: item.snippet.channelTitle, p: item.snippet.publishedAt });
+      return { id, item };
+    }
   }
   return null;
 }
@@ -327,14 +379,24 @@ async function planWithModel(s) {
     perArtist[k] = (perArtist[k] || 0) + 1; seenT.add(normTitle(x.title)); return true;
   });
   // resolve in small parallel batches, in order, stopping once we have enough
-  let i = 0;
+  let i = 0, quotaNote = '', fromMemory = 0;
+  const dur = {};
   while (i < queue.length && tracks.length < want) {
     const batch = queue.slice(i, i + Math.min(5, Math.max(1, want - tracks.length + 1)));
     i += batch.length;
-    const found = await Promise.all(batch.map((x) => resolveSong(x).catch((err) => { if (err.status === 403) throw err; return null; })));
+    let found;
+    try {
+      found = await Promise.all(batch.map((x) => resolveSong(x).catch((err) => { if (err.status === 403 || err.quota) throw err; return null; })));
+    } catch (err) {
+      SongMemory.save();
+      // Out of YouTube quota part-way: keep the songs already found if there are enough of them.
+      if (err.quota && tracks.length >= Math.ceil(want / 2)) { quotaNote = err.message; break; }
+      throw err;
+    }
     batch.forEach((x, j) => {
       const f = found[j]; if (!f || seen.has(f.id) || tracks.length >= want) return;
-      seen.add(f.id);
+      seen.add(f.id); if (f.cached) fromMemory++;
+      if (f.dur) dur[f.id] = f.dur;
       tracks.push({
         videoId: f.id, title: x.title, channel: x.artist, publishedAt: f.item.snippet.publishedAt,
         thumb: f.item.snippet.thumbnails?.default?.url || '', url: `${MUSIC_URL}/watch?v=${f.id}`,
@@ -342,14 +404,24 @@ async function planWithModel(s) {
       });
     });
   }
-  // drop anything that isn't a normal-length song
-  const dur = {};
-  try {
-    const d = await ytFetch(`${YT_API}/videos?part=contentDetails&id=${tracks.map((t) => t.videoId).join(',')}&key=${Config.apiKey}`);
-    for (const v of d.items || []) dur[v.id] = seconds(v.contentDetails?.duration);
-  } catch {}
+  // drop anything that isn't a normal-length song (1 quota unit for all unknown lengths)
+  const unknown = tracks.filter((t) => dur[t.videoId] === undefined).map((t) => t.videoId);
+  if (unknown.length) {
+    try {
+      const d = await ytFetch(`${YT_API}/videos?part=contentDetails&id=${unknown.join(',')}&key=${Config.apiKey}`);
+      for (const v of d.items || []) {
+        dur[v.id] = seconds(v.contentDetails?.duration);
+        const t = tracks.find((x) => x.videoId === v.id);
+        if (t) { const m = SongMemory.get(t.channel, t.title); if (m) m.d = dur[v.id]; }
+      }
+    } catch {}
+  }
+  SongMemory.save();
   const good = tracks.filter((t) => dur[t.videoId] === undefined || (dur[t.videoId] >= 100 && dur[t.videoId] <= 600));
-  return { tracks: good, allocation: allocate(s.genres, s.count), notes: [...NOTES], note: plan.note || '', planner: 'model', requested: songs.length };
+  const notes = [...NOTES];
+  if (fromMemory) notes.push(`${fromMemory} of ${good.length} songs came from the app's memory (no YouTube search used).`);
+  if (quotaNote) notes.push(quotaNote);
+  return { tracks: good, allocation: allocate(s.genres, s.count), notes, note: plan.note || '', planner: 'model', requested: songs.length, fromMemory };
 }
 
 async function planPlaylist(s) {
@@ -359,6 +431,8 @@ async function planPlaylist(s) {
       const r = await planWithModel(s);
       if (r.tracks.length >= Math.ceil(s.count / 2)) return r;
     } catch (e) {
+      // Keyword search needs YouTube too, so it can't help once YouTube's quota is gone.
+      if (e.quota && e.source === 'youtube') throw e;
       const r = await planBySearch(s);
       r.notes.push(`Smart planner unavailable (${e.message}); used keyword search instead.`);
       r.fallback = e.message;

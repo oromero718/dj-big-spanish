@@ -13,7 +13,7 @@ const Config = {
   get apiKey() { return localStorage.getItem('djbs.apiKey') || ''; },
   get clientId() { return localStorage.getItem('djbs.clientId') || ''; },
   get geminiKey() { return localStorage.getItem('djbs.geminiKey') || ''; },
-  get geminiModel() { return localStorage.getItem('djbs.geminiModel') || 'gemini-2.5-flash'; },
+  get geminiModel() { return localStorage.getItem('djbs.geminiModel') || 'gemini-3.5-flash-lite'; },
   save(apiKey, clientId, geminiKey = '', geminiModel = '') {
     localStorage.setItem('djbs.apiKey', apiKey.trim());
     localStorage.setItem('djbs.clientId', clientId.trim());

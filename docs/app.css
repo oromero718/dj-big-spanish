@@ -29,7 +29,7 @@ section{margin-top:26px}
 .chip{background:var(--chip);border:1.5px solid var(--line);border-radius:999px;height:44px;padding:0 18px;color:var(--sec)}
 .blend{position:relative;display:flex;height:44px;margin:18px 0 6px;border-radius:13px;touch-action:none}
 .seg-bar{display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;color:#000;font-weight:700;font-size:14px;white-space:nowrap}
-.seg-bar:first-child{border-radius:13px 0 0 13px}.seg-bar:last-of-type{border-radius:0 13px 13px 0}.seg-bar:only-of-type{border-radius:13px}
+.seg-bar:first-child{border-radius:13px 0 0 13px}.seg-bar.last{border-radius:0 13px 13px 0}.seg-bar.first.last{border-radius:13px}
 .divider{position:absolute;top:-8px;width:22px;height:60px;margin-left:-11px;touch-action:none;cursor:ew-resize;display:flex;justify-content:center}
 .divider::after{content:"";width:6px;height:100%;border-radius:4px;background:#1a1f26;border:1.5px solid #cfd6dd}
 .range{position:relative;height:36px}
@@ -44,7 +44,7 @@ section{margin-top:26px}
 .ticks span{position:absolute;transform:translateX(-50%)}
 .seg{display:flex;background:var(--card);border-radius:16px;padding:4px;gap:2px}
 .seg.narrow{flex:0 0 auto}
-.seg button{flex:1;border:1.5px solid transparent;background:none;border-radius:12px;height:44px;padding:0 12px;color:var(--sec)}
+.seg button{flex:1;white-space:nowrap;font-size:15px;border:1.5px solid transparent;background:none;border-radius:12px;height:44px;padding:0 4px;color:var(--sec)}
 .seg button[aria-pressed=true]{background:var(--teal);border-color:#1d4a54;color:#fff}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .toggle{display:flex;align-items:center;gap:12px;color:var(--sec);position:relative}

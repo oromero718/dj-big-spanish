@@ -86,7 +86,8 @@ function paintBlend() {
   byId('blend-wrap').hidden = !state.genres.length;
   const list = sharesList();
   const nodes = list.map(([g, p], i) => {
-    const s = el('div', p >= 14 ? `${g} ${p}` : String(p), 'seg-bar');
+    const s = el('div', p >= 26 ? `${g} ${p}` : String(p), 'seg-bar');
+    s.classList.toggle('first', i === 0); s.classList.toggle('last', i === list.length - 1);
     s.style.cssText = `flex:${p} 1 0;background:${COLORS[i % COLORS.length]}`;
     return s;
   });

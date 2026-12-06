@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101316">
   <title>DJ Big Spanish</title>
-  <link rel="stylesheet" href="/app.css">
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="./app.css">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <script src="./engine.js" defer></script>
+  <script src="./app.js" defer></script>
 </head>
 <body>
   <main class="shell">
     <header class="masthead">
-      <div class="brand"><img src="/icon.svg" alt="" width="44" height="44"><h1>DJ Big Spanish</h1></div>
-      <span id="connection" class="connection" role="status">Checking Mac mini…</span>
+      <div class="brand"><img src="./icon.svg" alt="" width="44" height="44"><h1>DJ Big Spanish</h1></div>
+      <span id="connection" class="connection" role="status" id2="x">Checking setup…</span>
     </header>
 
     <form id="setup" class="panel" aria-labelledby="setup-title">
@@ -83,6 +84,18 @@
         <a id="open-playlist" class="primary" target="_blank" rel="noopener noreferrer">Open in YouTube Music</a>
       </div>
     </section>
+    <details class="panel" id="settings-panel">
+      <summary><h2 style="display:inline">Settings</h2></summary>
+      <form id="settings">
+        <p class="hint">Stored only on this phone. Needs a YouTube Data API key (restricted to that API) and a Google OAuth <em>Web application</em> client ID.</p>
+        <label for="api-key">YouTube API key</label>
+        <input id="api-key" type="password" autocomplete="off" autocapitalize="off">
+        <label for="client-id">Google OAuth client ID</label>
+        <input id="client-id" type="text" autocomplete="off" autocapitalize="off">
+        <button class="primary" type="submit">Save</button>
+        <p id="settings-status" class="hint" role="status" hidden></p>
+      </form>
+    </details>
   </main>
 </body>
 </html>

@@ -170,49 +170,27 @@ function officialUrl(value, path, parameter) {
   return null;
 }
 
-async function apiRequest(path, options) {
-  const response = await fetch(path, options);
-  const json = response.headers.get('content-type')?.includes('application/json');
-  const data = json ? await response.json() : await response.text();
-  if (response.ok) return data;
-
-  const detail = data?.detail ?? data?.error ?? data?.message ?? data;
-  let message = `Request failed (HTTP ${response.status}).`;
-  if (typeof detail === 'string' && detail.trim() && !detail.trimStart().startsWith('<')) {
-    message = detail;
-  } else if (Array.isArray(detail)) {
-    message = detail.map((issue) => issue.msg).filter(Boolean).join(' ') || message;
-  } else if (typeof detail?.message === 'string') {
-    message = detail.message;
-  }
-  const error = new Error(message);
-  error.playlistUrl = detail?.playlistUrl ?? detail?.url;
-  throw error;
-}
-
-function post(path, payload) {
-  return apiRequest(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-}
-
-async function checkConnection() {
+function checkConnection() {
   const status = byId('connection');
-  try {
-    const data = await apiRequest('/api/health', {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-    });
-    if (typeof data?.apiKeyConfigured !== 'boolean') throw new Error('Invalid health response');
-    status.dataset.state = 'online';
-    status.textContent = 'Mac mini connected';
-  } catch {
-    status.dataset.state = 'offline';
-    status.textContent = 'Mac mini unavailable';
-  }
+  const ready = Config.apiKey && Config.clientId;
+  status.dataset.state = ready ? 'online' : 'offline';
+  status.textContent = ready ? 'Ready · runs on this phone'
+    : Config.apiKey ? 'Add OAuth client ID in Settings' : 'Add API key in Settings';
 }
+
+const settingsForm = byId('settings');
+byId('api-key').value = Config.apiKey;
+byId('client-id').value = Config.clientId;
+settingsForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  Config.save(byId('api-key').value, byId('client-id').value);
+  checkConnection();
+  showMessage('settings-status', 'Saved on this phone.');
+});
+byId('open-settings').addEventListener('click', () => {
+  settingsForm.closest('details').open = true;
+  settingsForm.scrollIntoView();
+});
 
 function renderTracks(tracks) {
   const rows = tracks.map((track, index) => {
@@ -274,8 +252,8 @@ setup.addEventListener('submit', async (event) => {
   byId('plan-status').textContent = 'Searching YouTube for candidates…';
 
   try {
-    const data = await post('/api/plan', settings);
-    if (!Array.isArray(data?.tracks)) throw new Error('The server did not return a track list.');
+    const data = await planPlaylist(settings);
+    if (!Array.isArray(data?.tracks)) throw new Error('No track list was returned.');
     renderTracks(data.tracks);
     reviewedIds = data.tracks.map((track) => track.videoId);
     const count = reviewedIds.length;
@@ -321,9 +299,9 @@ create.addEventListener('submit', async (event) => {
   generate.disabled = true;
   createButton.textContent = 'Creating…';
   try {
-    const data = await post('/api/playlists', { title, videoIds: reviewedIds });
+    const data = await createPlaylist(title, reviewedIds);
     if (!showPlaylist(data?.playlistUrl ?? data?.url)) {
-      throw new Error('The server did not return a YouTube Music playlist link.');
+      throw new Error('No YouTube Music playlist link was returned.');
     }
   } catch (error) {
     showMessage('create-error', error.message);

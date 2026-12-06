@@ -12,9 +12,13 @@ const NOTES = [
 const Config = {
   get apiKey() { return localStorage.getItem('djbs.apiKey') || ''; },
   get clientId() { return localStorage.getItem('djbs.clientId') || ''; },
-  save(apiKey, clientId) {
+  get geminiKey() { return localStorage.getItem('djbs.geminiKey') || ''; },
+  get geminiModel() { return localStorage.getItem('djbs.geminiModel') || 'gemini-2.5-flash'; },
+  save(apiKey, clientId, geminiKey = '', geminiModel = '') {
     localStorage.setItem('djbs.apiKey', apiKey.trim());
     localStorage.setItem('djbs.clientId', clientId.trim());
+    localStorage.setItem('djbs.geminiKey', geminiKey.trim());
+    localStorage.setItem('djbs.geminiModel', geminiModel.trim());
   },
 };
 
@@ -101,7 +105,7 @@ function queriesFor(genre, s, n) {
   return [...new Set(out)];
 }
 
-async function planPlaylist(s) {
+async function planBySearch(s) {
   if (!Config.apiKey) throw new Error('Add your YouTube API key in Settings first.');
   const allocation = allocate(s.genres, s.count);
   const tracks = [];
@@ -222,4 +226,140 @@ async function searchSongs(q) {
     publishedAt: i.snippet.publishedAt, thumb: i.snippet.thumbnails?.default?.url || '',
     url: `${MUSIC_URL}/watch?v=${i.id.videoId}`, genre: 'Requested', requested: true,
   }));
+}
+
+
+/* ---------------- Song planner (Gemini) ---------------- */
+const MOOD_RECIPE = {
+  Chill: ['70–105', 'Laid-back, relaxed, mellow grooves for hanging out'],
+  Club: ['98–130', 'A club night: dance-floor energy, big recognizable hooks'],
+  Party: ['95–130', 'A house party: upbeat, fun, sing-along crowd pleasers'],
+  Workout: ['120–150', 'Driving beats, high tempo, motivating'],
+  Dinner: ['60–105', 'Warm, smooth, low energy, nothing that takes over the conversation'],
+  Throwback: ['any', 'The biggest hits of those years, instantly recognizable'],
+  Romantic: ['60–95', 'Slow jams and love songs'],
+  'Sunday AM': ['80–115', 'Easy, sunny, feel-good, upbeat but gentle'],
+};
+const FLOW_RULE = {
+  Steady: 'Keep the energy even the whole way',
+  'Build up': 'Start mid-tempo and build energy and tempo track by track to a peak at the end',
+  Peak: 'High energy from start to finish',
+  'Wind down': 'Start lively and slowly bring the energy down to mellow at the end',
+};
+
+function plannerPrompt(s, n, avoid) {
+  const [tempo, desc] = MOOD_RECIPE[s.mood] || ['any', s.mood];
+  const genres = Object.entries(s.genres).map(([g, p]) => `${g} ${p}%`).join(', ');
+  const multi = Object.keys(s.genres).length > 1;
+  return [
+    'You are an expert DJ building a set.',
+    `Mood: ${s.mood} — ${desc}.`,
+    `Genres with share of the set: ${genres}.` + (multi ? ' Play each genre as a block sized to its share, order the blocks so tempo flows, and end each block on a song that bridges to the next.' : ''),
+    `Original release years: ${s.startYear}–${s.endYear} (by original release year).`,
+    `Flow: ${s.flow} — ${FLOW_RULE[s.flow] || ''}.`,
+    s.clean ? 'Clean only: radio-friendly songs, none known for explicit lyrics.' : '',
+    `Return exactly ${n} songs in play order.`,
+    'Rules: real, popular songs available on YouTube Music; exact official title; the main original artist with no "feat."; no live versions, remixes, covers, medleys or karaoke; no duplicates; at most 2 songs per artist.',
+    `Tempo rule: neighbouring songs within about 6 BPM (half and double time count as the same tempo), and the whole set inside ${tempo} BPM.`,
+    'For each song give: title, artist, year, genre (one of the requested genres), chorus (seconds to the first chorus), bpm, energy (1 = very calm, 10 = peak dance floor) and key (Camelot code, such as 8A). Also give one sentence "note" on how the set flows.',
+    avoid.length ? `Do not use any of these songs: ${avoid.join('; ')}.` : '',
+  ].filter(Boolean).join('\n');
+}
+
+async function askGemini(prompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(Config.geminiModel)}:generateContent`;
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: {
+      responseMimeType: 'application/json', temperature: 1,
+      responseSchema: {
+        type: 'OBJECT', required: ['songs'],
+        properties: {
+          note: { type: 'STRING' },
+          songs: { type: 'ARRAY', items: { type: 'OBJECT', required: ['title', 'artist', 'genre'], properties: {
+            title: { type: 'STRING' }, artist: { type: 'STRING' }, year: { type: 'INTEGER' }, genre: { type: 'STRING' },
+            chorus: { type: 'INTEGER' }, bpm: { type: 'INTEGER' }, energy: { type: 'INTEGER' }, key: { type: 'STRING' },
+          } } },
+        },
+      },
+    },
+  };
+  let data;
+  try {
+    data = await ytFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Config.geminiKey }, body: JSON.stringify(body) });
+  } catch (e) { throw new Error(`Song planner failed: ${e.message}`); }
+  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  try { return JSON.parse(text); } catch { throw new Error('Song planner returned an unreadable answer. Try again.'); }
+}
+
+async function resolveSong(song) {
+  const q = `${song.artist} ${song.title} official audio`;
+  const params = new URLSearchParams({ key: Config.apiKey, part: 'snippet', type: 'video', videoCategoryId: '10', maxResults: '5', q });
+  const data = await ytFetch(`${SEARCH_URL}?${params}`);
+  const words = (t) => normTitle(t).split(' ').filter((w) => w.length > 1);
+  const want = words(song.title), artist = words(song.artist);
+  for (const item of data.items || []) {
+    const id = item.id?.videoId; if (!id) continue;
+    const title = decode(item.snippet.title);
+    if (JUNK.test(title) && !JUNK.test(song.title)) continue;
+    const have = new Set(words(title + ' ' + item.snippet.channelTitle));
+    const hitTitle = want.filter((w) => have.has(w)).length / Math.max(1, want.length);
+    const hitArtist = artist.some((w) => have.has(w));
+    if (hitTitle >= 0.6 && hitArtist) return { id, item };
+  }
+  return null;
+}
+
+async function planWithModel(s) {
+  const want = s.count;
+  const avoid = (s.excludeTitles || []).slice(-60);
+  const plan = await askGemini(plannerPrompt(s, want + 5, avoid));
+  const songs = (plan.songs || []).filter((x) => x.title && x.artist);
+  const perArtist = {}, seen = new Set(s.excludeIds || []), seenT = new Set((s.excludeTitles || []).map(normTitle));
+  const tracks = [];
+  const queue = songs.filter((x) => {
+    const k = x.artist.toLowerCase();
+    if ((perArtist[k] || 0) >= 2 || seenT.has(normTitle(x.title))) return false;
+    perArtist[k] = (perArtist[k] || 0) + 1; seenT.add(normTitle(x.title)); return true;
+  });
+  // resolve in small parallel batches, in order, stopping once we have enough
+  let i = 0;
+  while (i < queue.length && tracks.length < want) {
+    const batch = queue.slice(i, i + Math.min(5, Math.max(1, want - tracks.length + 1)));
+    i += batch.length;
+    const found = await Promise.all(batch.map((x) => resolveSong(x).catch((err) => { if (err.status === 403) throw err; return null; })));
+    batch.forEach((x, j) => {
+      const f = found[j]; if (!f || seen.has(f.id) || tracks.length >= want) return;
+      seen.add(f.id);
+      tracks.push({
+        videoId: f.id, title: x.title, channel: x.artist, publishedAt: f.item.snippet.publishedAt,
+        thumb: f.item.snippet.thumbnails?.default?.url || '', url: `${MUSIC_URL}/watch?v=${f.id}`,
+        genre: x.genre, year: x.year, bpm: x.bpm, energy: x.energy, key: x.key,
+      });
+    });
+  }
+  // drop anything that isn't a normal-length song
+  const dur = {};
+  try {
+    const d = await ytFetch(`${YT_API}/videos?part=contentDetails&id=${tracks.map((t) => t.videoId).join(',')}&key=${Config.apiKey}`);
+    for (const v of d.items || []) dur[v.id] = seconds(v.contentDetails?.duration);
+  } catch {}
+  const good = tracks.filter((t) => dur[t.videoId] === undefined || (dur[t.videoId] >= 100 && dur[t.videoId] <= 600));
+  return { tracks: good, allocation: allocate(s.genres, s.count), notes: [...NOTES], note: plan.note || '', planner: 'model', requested: songs.length };
+}
+
+async function planPlaylist(s) {
+  if (!Config.apiKey) throw new Error('Add your YouTube API key in Settings first.');
+  if (Config.geminiKey) {
+    try {
+      const r = await planWithModel(s);
+      if (r.tracks.length >= Math.ceil(s.count / 2)) return r;
+    } catch (e) {
+      const r = await planBySearch(s);
+      r.notes.push(`Smart planner unavailable (${e.message}); used keyword search instead.`);
+      r.fallback = e.message;
+      return r;
+    }
+  }
+  return planBySearch(s);
 }

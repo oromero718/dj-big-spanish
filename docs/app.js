@@ -154,11 +154,13 @@ function checkConnection() {
 }
 byId('api-key').value = Config.apiKey;
 byId('client-id').value = Config.clientId;
+byId('gemini-key').value = Config.geminiKey;
+byId('gemini-model').value = localStorage.getItem('djbs.geminiModel') || '';
 byId('gear').addEventListener('click', () => { const p = byId('settings-panel'); p.hidden = !p.hidden; });
 byId('connection').addEventListener('click', () => { byId('settings-panel').hidden = false; });
 byId('settings').addEventListener('submit', (e) => {
   e.preventDefault();
-  Config.save(byId('api-key').value, byId('client-id').value);
+  Config.save(byId('api-key').value, byId('client-id').value, byId('gemini-key').value, byId('gemini-model').value);
   checkConnection(); showMessage('settings-status', 'Saved on this phone.');
 });
 
@@ -182,7 +184,8 @@ function renderTracks() {
     const li = el('li'); li.dataset.i = i;
     const art = t.thumb ? Object.assign(el('img'), { src: t.thumb, alt: '', loading: 'lazy' }) : el('div', '', 'art');
     const info = el('div', '', 'info');
-    info.append(el('strong', t.title), el('p', `${t.channel} · ${t.requested ? 'Requested' : t.genre}`));
+    const meta = [t.channel, t.requested ? 'Requested' : t.genre, t.year, t.bpm ? t.bpm + ' BPM' : '', t.energy ? 'E' + t.energy : ''].filter(Boolean).join(' · ');
+    info.append(el('strong', t.title), el('p', meta));
     li.append(el('span', String(i + 1), 'n'), art, info);
     info.addEventListener('click', () => { if (P.started) Player.playIndex(i); });
     const url = officialUrl(t.url, '/watch', 'v');
@@ -254,7 +257,7 @@ async function makeMix() {
     Player.P.queue = data.tracks; Player.P.idx = -1;
     Player.ensurePlayers().catch(() => {}); // preload so the Play tap starts audio instantly
     byId('plan-status').textContent = data.tracks.length
-      ? `${data.tracks.length} of ${state.count} songs found. Tap ▶ Play mix, or remove songs first.` : 'No songs matched this plan.';
+      ? `${data.tracks.length} of ${state.count} songs found. ${data.note || ''} ${data.fallback ? '(Smart planner failed: ' + data.fallback + ')' : ''} Tap ▶ Play mix, or remove songs first.` : 'No songs matched this plan.';
     byId('playlist-title').value = `DJ Big Spanish — ${state.mood}`;
   } catch (e) {
     byId('plan-status').textContent = ''; showMessage('plan-error', e.message);

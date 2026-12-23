@@ -109,6 +109,7 @@ const GENRE_QUERY = {
   Baladas: ['baladas románticas', 'baladas en español éxitos'],
   Freestyle: ['freestyle music classics', 'freestyle dance hits 80s', 'freestyle nyc'],
   House: ['house music hits', 'house classics'],
+  'Deep House': ['deep house songs', 'deep house tracks official audio'],
   'Latin House': ['latin house', 'latin house dance hits'],
   Dance: ['dance hits', 'dance pop club', 'eurodance classics'],
   Afrobeats: ['afrobeats hits', 'afrobeats official video'],

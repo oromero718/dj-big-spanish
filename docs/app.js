@@ -11,7 +11,7 @@ const MOODS = {
   'Sunday AM': ['☀️', 'Steady', 10, 'Easy, sunny, feel-good.'],
 };
 const GENRES = ['R&B', 'Hip-Hop', 'Pop', 'Latin', 'Reggaeton', 'Bachata', 'Salsa', 'Merengue', 'Baladas',
-  'Freestyle', 'House', 'Latin House', 'Dance', 'Afrobeats', 'Dancehall', 'Soul', 'Disco', 'Rock', 'Jazz', 'Oldies'];
+  'Freestyle', 'House', 'Deep House', 'Latin House', 'Dance', 'Afrobeats', 'Dancehall', 'Soul', 'Disco', 'Rock', 'Jazz', 'Oldies'];
 const FLOWS = ['Steady', 'Build up', 'Peak', 'Wind down'];
 const COUNTS = [10, 15, 20, 30];
 const COLORS = ['#3ed6f5', '#5edca6', '#f7a94c', '#b99cff', '#ff7aa8', '#f2d94e', '#6c9cff', '#ff9d7a', '#7ee0e0', '#c3d36b'];

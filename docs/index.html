@@ -8,9 +8,9 @@
   <link rel="stylesheet" href="./app.css?v=6">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
-  <script src="./engine.js?v=6" defer></script>
+  <script src="./engine.js?v=7" defer></script>
   <script src="./player.js?v=6" defer></script>
-  <script src="./app.js?v=6" defer></script>
+  <script src="./app.js?v=7" defer></script>
 </head>
 <body>
 <main class="sheet">
@@ -74,6 +74,17 @@
     <button id="make" class="cta" type="submit">✦ Make my mix</button>
   </form>
 
+  <details class="card">
+    <summary>Bluetooth speaker</summary>
+    <ol>
+      <li>Put your speaker in pairing mode.</li>
+      <li>Swipe down from the top of your phone’s screen, then touch and hold <strong>Bluetooth</strong>.</li>
+      <li>Tap <strong>Pair new device</strong> and select your speaker.</li>
+    </ol>
+    <p>If sound still comes from your phone while the mix is playing, swipe down and choose your speaker under <strong>Media output</strong>.</p>
+    <p>Android routes the audio. This app can’t pair the speaker directly.</p>
+  </details>
+
   <section id="mix" hidden>
     <div class="mix-head">
       <h2 id="mix-title" tabindex="-1"></h2>
@@ -89,6 +100,7 @@
       <button id="skip" class="round big" type="button" aria-label="Next song">⏭</button>
       <button id="stop" class="round big" type="button" aria-label="Stop mix">⏹</button>
     </div>
+
     <div class="row-btns">
       <button id="request-btn" class="ghost" type="button" hidden>＋ Request a song</button>
       <button id="more" class="ghost" type="button" hidden>＋10 more</button>

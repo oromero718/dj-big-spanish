@@ -56,3 +56,24 @@ test('native speaker guide is available before creating a mix', () => {
   assert.match(copy, /playing.*Media output/i);
   assert.match(copy, /Android routes.*app can’t pair the speaker directly/i);
 });
+
+function wifiGuide() {
+  const shared = html.slice(html.indexOf('</form>'), html.indexOf('<section id="mix"'));
+  const guide = shared.match(/<details class="card">\s*<summary[^>]*>Connect Wi-Fi speaker<\/summary>(.*?)<\/details>/s);
+  assert.ok(guide, 'Wi-Fi guide should be outside both setup and mix');
+  return guide[1];
+}
+
+test('shared Wi-Fi guide explains Android live mix casting and stopping', () => {
+  const copy = wifiGuide().replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
+  assert.match(copy, /Wi-Fi alone.*Google Cast/i);
+  assert.match(copy, /Android phone.*same Wi-Fi.*Google Home app.*Devices or Favorites.*touch and hold.*Google Home Max.*Google Cast speaker/i);
+  assert.match(copy, /Cast my audio.*Cast audio.*return to DJ Big Spanish.*Play mix.*controls/i);
+  assert.match(copy, /Google Home.*Stop casting/i);
+});
+
+test('Wi-Fi guide links to the Google Home store listing and official casting help', () => {
+  const guide = wifiGuide();
+  assert.match(guide, /href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.google\.android\.apps\.chromecast\.app"[^>]*>Google Home on Google Play<\/a>/);
+  assert.ok(guide.includes('href="https://support.google.com/googlenest/answer/7169790"'));
+});
